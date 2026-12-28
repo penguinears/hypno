@@ -5,40 +5,47 @@
 <style>
   body { margin: 0; overflow: hidden; background: #000; }
   canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
-  img { position: fixed; width: 44vmin; height: 44vmin; object-fit: contain; pointer-events: none;
-        translate: -50% -50%; filter: drop-shadow(0 0 30px #ff0); }
+  #toad { position: fixed; width: 76vmin; height: 76vmin; pointer-events: none; translate: -50% -50%; }
+  
+  #toad img { width: 100%; height: 100%; object-fit: contain;
+              -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
+                      mask-image: radial-gradient(closest-side, #000 72%, transparent 100%); }
 </style>
 <canvas></canvas>
-<img src="toad.png" alt="">
-
+<div id="toad"><img src="toad.png" alt=""></div>
 <script id="pattern" type="x-shader/x-fragment">
 precision highp float;
 uniform vec2 size, center;
-uniform float t;
+uniform float t, beat;
 uniform vec3 dark, first, second;
 void main() {
   vec2 p = (gl_FragCoord.xy - center) / min(size.x, size.y);
   float r = length(p), a = atan(p.y, p.x);
 
-  // One thick spiral, drawn inward, with slowly breathing rings
+  
   float phase = a*3. + log(r + .03)*11. + t*3. + sin(r*18. - t*4.)*1.2;
   float band = smoothstep(-.2, .2, sin(phase));
 
   vec3 light = mix(first, second, .5 + .5*sin(r*9. - t*2.5));
   vec3 color = mix(dark, light, band);
 
-  // Waves of light travelling out from the toad
   color *= .75 + .45*pow(.5 + .5*sin(r*30. - t*6.), 3.);
+
+  
+  color *= mix(.25, 1., smoothstep(.15, .5, r));
+  float aura = exp(-pow((r - .34) * 7., 2.));
+  color += first * aura * (.15 + .55*beat);
+
   gl_FragColor = vec4(color, 1.);
 }
 </script>
 
 <script>
 const canvas = document.querySelector('canvas');
-const toad = document.querySelector('img');
+const toad = document.getElementById('toad');
 const gl = canvas.getContext('webgl');
 
-// Set up one big triangle that covers the screen
+// big big triangle
 const program = gl.createProgram();
 function addShader(type, code) {
   const shader = gl.createShader(type);
@@ -60,9 +67,9 @@ let mouseX = innerWidth / 2, mouseY = innerHeight / 2;
 let x = mouseX, y = mouseY;
 onpointermove = onpointerdown = e => { mouseX = e.clientX; mouseY = e.clientY; };
 
-// Each row: background, first color, second color
+//da coloir schems for pattern
 const palettes = [
-  [[0,0,0], [1,1,1], [.6,.6,.6]],   // black swirl, white and grey around it (default)
+  [[0,0,0], [1,1,1], [.6,.6,.6]],  
   [[.16,0,.35], [1,.9,0],  [1,0,.6]],
   [[0,.08,.25], [0,1,.9],  [.3,.4,1]],
   [[.25,0,0],   [1,.55,0], [1,.05,.1]],
@@ -72,23 +79,30 @@ let palette = 0;
 onclick = () => palette = (palette + 1) % palettes.length;
 
 function draw(time) {
-  // Match the canvas to the window
   if (canvas.width !== innerWidth * 2 || canvas.height !== innerHeight * 2) {
     canvas.width = innerWidth * 2;
     canvas.height = innerHeight * 2;
     gl.viewport(0, 0, canvas.width, canvas.height);
   }
-  // Glide toward the cursor
+  const t = time / 1000;
+  const [dark, first, second] = palettes[palette];
+
+  const beat = Math.pow(.5 + .5 * Math.sin(.3 * 30 - t * 6), 3);
+
+  
   x += (mouseX - x) * .08;
   y += (mouseY - y) * .08;
   toad.style.left = x + 'px';
   toad.style.top = y + 'px';
-  toad.style.scale = 1 + .07 * Math.sin(time / 260);
+  toad.style.scale = 1 + .06 * beat;
+  toad.style.rotate = 2 * Math.sin(t * .9) + 'deg';
+  const glow = `rgb(${first.map(c => c * 255)})`;
+  toad.style.filter = `drop-shadow(0 0 ${12 + 30 * beat}px ${glow}) brightness(${.95 + .2 * beat})`;
 
   gl.uniform2f(uniform('size'), canvas.width, canvas.height);
   gl.uniform2f(uniform('center'), x * 2, canvas.height - y * 2);
-  gl.uniform1f(uniform('t'), time / 1000);
-  const [dark, first, second] = palettes[palette];
+  gl.uniform1f(uniform('t'), t);
+  gl.uniform1f(uniform('beat'), beat);
   gl.uniform3fv(uniform('dark'), dark);
   gl.uniform3fv(uniform('first'), first);
   gl.uniform3fv(uniform('second'), second);
