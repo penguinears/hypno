@@ -7,11 +7,9 @@
   body { margin: 0; overflow: hidden; background: #000; }
   canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
   #toad { position: fixed; width: 76vmin; height: 76vmin; pointer-events: none; translate: -50% -50%; }
-  
   #toad img { width: 100%; height: 100%; object-fit: contain; }
 </style>
 <canvas></canvas>
-
 <div id="toad"><img src="toad.png" alt=""></div>
 <script id="pattern" type="x-shader/x-fragment">
 precision highp float;
@@ -39,12 +37,10 @@ void main() {
   gl_FragColor = vec4(color, 1.);
 }
 </script>
-
 <script>
 const canvas = document.querySelector('canvas');
 const toad = document.getElementById('toad');
 const gl = canvas.getContext('webgl');
-
 // big big triangle
 const program = gl.createProgram();
 function addShader(type, code) {
@@ -62,11 +58,9 @@ gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_
 gl.enableVertexAttribArray(0);
 gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 const uniform = name => gl.getUniformLocation(program, name);
-
 let mouseX = innerWidth / 2, mouseY = innerHeight / 2;
 let x = mouseX, y = mouseY;
 onpointermove = onpointerdown = e => { mouseX = e.clientX; mouseY = e.clientY; };
-
 //da coloir schems for pattern
 const palettes = [
   [[0,0,0], [1,1,1], [.6,.6,.6]],  
@@ -77,7 +71,6 @@ const palettes = [
 ];
 let palette = 0;
 onclick = () => palette = (palette + 1) % palettes.length;
-
 function draw(time) {
   if (canvas.width !== innerWidth * 2 || canvas.height !== innerHeight * 2) {
     canvas.width = innerWidth * 2;
@@ -86,19 +79,14 @@ function draw(time) {
   }
   const t = time / 1000;
   const [dark, first, second] = palettes[palette];
-
   const beat = Math.pow(.5 + .5 * Math.sin(.3 * 30 - t * 6), 3);
-
-  
   x += (mouseX - x) * .08;
   y += (mouseY - y) * .08;
   toad.style.left = x + 'px';
   toad.style.top = y + 'px';
-  toad.style.scale = 1 + .06 * beat;
   toad.style.rotate = 2 * Math.sin(t * .9) + 'deg';
   const glow = `rgb(${first.map(c => c * 255)})`;
   toad.style.filter = `drop-shadow(0 0 ${12 + 30 * beat}px ${glow}) brightness(${.95 + .2 * beat})`;
-
   gl.uniform2f(uniform('size'), canvas.width, canvas.height);
   gl.uniform2f(uniform('center'), x * 2, canvas.height - y * 2);
   gl.uniform1f(uniform('t'), t);
